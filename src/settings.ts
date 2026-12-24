@@ -4,7 +4,7 @@ import {PRIORITIES, Priority, SatelliteOptions} from "./satellites";
 import {renderSatelliteRow} from "./ui/satellite-row";
 
 export interface OrbitSettings {
-	splashdown: boolean;
+	closeDate: boolean;
 	priority: boolean;
 	defaultPriority: Priority;
 	starterChecklist: boolean;
@@ -12,7 +12,7 @@ export interface OrbitSettings {
 }
 
 export const DEFAULT_SETTINGS: OrbitSettings = {
-	splashdown: true,
+	closeDate: true,
 	priority: false,
 	defaultPriority: 'medium',
 	starterChecklist: true,
@@ -30,7 +30,7 @@ export function getStarterTasks(settings: OrbitSettings): string[] {
 // What a new satellite gets before anything is chosen in the launch window.
 export function getLaunchDefaults(settings: OrbitSettings): SatelliteOptions {
 	return {
-		splashdown: settings.splashdown ? '' : undefined,
+		close: settings.closeDate ? '' : undefined,
 		priority: settings.priority ? settings.defaultPriority : undefined,
 		tasks: getStarterTasks(settings)
 	};
@@ -57,15 +57,15 @@ export class OrbitSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName('New satellites').setHeading();
 
 		new Setting(containerEl)
-			.setName('Splashdown')
-			.setDesc('The date a satellite is due back. Pick it when you launch, or leave it blank.')
+			.setName('Close date')
+			.setDesc('Set a due date at launch.')
 			.addToggle((toggle) => toggle
-				.setValue(settings.splashdown)
-				.onChange((value) => this.save({ splashdown: value })));
+				.setValue(settings.closeDate)
+				.onChange((value) => this.save({ closeDate: value })));
 
 		new Setting(containerEl)
 			.setName('Priority')
-			.setDesc('Mark how important each satellite is.')
+			.setDesc('Rank satellites as low, medium or high.')
 			.addToggle((toggle) => toggle
 				.setValue(settings.priority)
 				.onChange(async (value) => {
@@ -76,7 +76,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 		if (settings.priority) {
 			new Setting(containerEl)
 				.setName('Default priority')
-				.setDesc('You can change it when you launch.')
+				.setDesc('Preselected at launch.')
 				.addDropdown((dropdown) => dropdown
 					.addOptions(priorityLabels())
 					.setValue(settings.defaultPriority)
@@ -87,7 +87,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Add a starter checklist')
-			.setDesc('Every new satellite launches with these tasks, ready to tick.')
+			.setDesc('Start every satellite with the same tasks.')
 			.addToggle((toggle) => toggle
 				.setValue(settings.starterChecklist)
 				.onChange(async (value) => {
@@ -99,7 +99,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setClass('orbit-checklist-setting')
 				.setName('Tasks')
-				.setDesc('One task per line.')
+				.setDesc('One per line.')
 				.addTextArea((area) => {
 					area.inputEl.rows = 5;
 					area
@@ -110,7 +110,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl).setName('Preview').setHeading();
 		containerEl.createEl('p', {
-			text: 'The next satellite you launch, as a note and in the control panel. Existing satellites stay as they are.',
+			text: 'How your next satellite will look. Existing ones stay as they are.',
 			cls: 'setting-item-description orbit-preview-intro'
 		});
 		this.previewEl = containerEl.createDiv({ cls: 'orbit-preview' });
@@ -124,7 +124,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 	}
 
 	private renderPreview() {
-		const {splashdown, priority, tasks = []} = getLaunchDefaults(this.plugin.settings);
+		const {close, priority, tasks = []} = getLaunchDefaults(this.plugin.settings);
 		this.previewEl.empty();
 
 		const note = this.previewEl.createDiv({ cls: 'orbit-preview-card' });
@@ -135,7 +135,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 			row.createSpan({ text: value });
 		};
 		property('status', 'active');
-		if (splashdown !== undefined) property('splashdown', 'chosen at launch');
+		if (close !== undefined) property('close', 'chosen at launch');
 		if (priority !== undefined) property('priority', priority);
 		for (const task of tasks) {
 			const row = note.createDiv({ cls: 'orbit-preview-task' });

@@ -10,7 +10,7 @@ export class LaunchSatelliteModal extends Modal {
 	private errorEl: HTMLElement;
 	private launching = false;
 	private options: SatelliteOptions;
-	private splashdownInput?: HTMLInputElement;
+	private closeDateInput?: HTMLInputElement;
 
 	constructor(plugin: OrbitPlugin, private project?: TFolder) {
 		super(plugin.app);
@@ -42,13 +42,13 @@ export class LaunchSatelliteModal extends Modal {
 				new FolderSuggest(this.app, text.inputEl);
 			});
 
-		if (this.options.splashdown !== undefined) {
+		if (this.options.close !== undefined) {
 			new Setting(contentEl)
-				.setName("Splashdown")
-				.setDesc("Optional. The date it is due back.")
+				.setName("Close date")
+				.setDesc("Optional. When it is due.")
 				.addText((text) => {
 					text.inputEl.type = "date";
-					this.splashdownInput = text.inputEl;
+					this.closeDateInput = text.inputEl;
 				});
 		}
 
@@ -93,9 +93,9 @@ export class LaunchSatelliteModal extends Modal {
 		this.launching = true;
 		this.errorEl.empty();
 		try {
-			if (this.splashdownInput) {
-				if (this.splashdownInput.validity.badInput) throw new Error('Enter a full splashdown date, or clear it.');
-				this.options.splashdown = this.splashdownInput.value;
+			if (this.closeDateInput) {
+				if (this.closeDateInput.validity.badInput) throw new Error('Enter a full close date, or clear it.');
+				this.options.close = this.closeDateInput.value;
 			}
 			const file = await createSatelliteNote(this.app, this.titleInput.value, this.getProject(), this.options);
 			new Notice(`Launched ${file.basename}`);

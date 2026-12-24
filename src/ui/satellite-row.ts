@@ -1,4 +1,4 @@
-import {Satellite, getSplashdown, isDecommissioned} from '../satellites';
+import {Satellite, getCloseDate, isDecommissioned} from '../satellites';
 
 // With more tasks than this, segments get too thin to read, so show a plain bar.
 const MAX_SEGMENTS = 20;
@@ -8,7 +8,7 @@ export interface SatelliteRow {
 	state: 'active' | 'inactive' | 'drifting' | 'decommissioned';
 	done: number;
 	total: number;
-	splashdown?: Date | null;
+	closeDate?: Date | null;
 }
 
 export function toSatelliteRow(sat: Satellite): SatelliteRow {
@@ -18,12 +18,12 @@ export function toSatelliteRow(sat: Satellite): SatelliteRow {
 			: !sat.project ? 'drifting'
 			: sat.frontmatter.status === 'active' ? 'active' : 'inactive',
 		...sat.progress,
-		splashdown: getSplashdown(sat)
+		closeDate: getCloseDate(sat)
 	};
 }
 
 export function renderSatelliteRow(container: HTMLElement, row: SatelliteRow): HTMLElement {
-	const { name, state, done, total, splashdown } = row;
+	const { name, state, done, total, closeDate } = row;
 	const inService = state !== 'decommissioned';
 	const complete = total > 0 && done === total;
 
@@ -46,12 +46,12 @@ export function renderSatelliteRow(container: HTMLElement, row: SatelliteRow): H
 		cls: "orbit-satellite-count"
 	});
 
-	if (splashdown) {
+	if (closeDate) {
 		// Finished and retired satellites are never overdue.
-		const overdue = inService && !complete && isPast(splashdown);
+		const overdue = inService && !complete && isPast(closeDate);
 		body.createEl("div", {
-			text: `Splashdown ${formatDate(splashdown)}${overdue ? ', overdue' : ''}`,
-			cls: overdue ? "orbit-splashdown is-overdue" : "orbit-splashdown"
+			text: `Close: ${formatDate(closeDate)}${overdue ? ', overdue' : ''}`,
+			cls: overdue ? "orbit-close-date is-overdue" : "orbit-close-date"
 		});
 	}
 	if (total > 0) renderProgress(body, done, total);

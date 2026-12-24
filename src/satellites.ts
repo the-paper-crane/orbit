@@ -5,9 +5,9 @@ export const ORBIT_FOLDER = 'orbit';
 export const PRIORITIES = ['low', 'medium', 'high'] as const;
 export type Priority = typeof PRIORITIES[number];
 
-// Properties left undefined are not written to the note; an empty splashdown is written blank.
+// Properties left undefined are not written to the note; an empty close date is written blank.
 export interface SatelliteOptions {
-	splashdown?: string;
+	close?: string;
 	priority?: Priority;
 	tasks?: string[];
 }
@@ -54,8 +54,8 @@ export function getSatellites(app: App): Satellite[] {
 }
 
 // The date a satellite is due back, or null when it is blank or not a real date.
-export function getSplashdown({frontmatter}: Satellite): Date | null {
-	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(frontmatter.splashdown ?? ''));
+export function getCloseDate({frontmatter}: Satellite): Date | null {
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(frontmatter.close ?? ''));
 	if (!match) return null;
 	const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
 	const date = new Date(year, month, day);
@@ -127,7 +127,7 @@ export async function createSatelliteNote(app: App, title: string, project: TFol
 		'status: active',
 		'constellation:',
 		`launched: ${today}`,
-		...(options.splashdown === undefined ? [] : [`splashdown: ${options.splashdown}`.trim()]),
+		...(options.close === undefined ? [] : [`close: ${options.close}`.trim()]),
 		...(options.priority === undefined ? [] : [`priority: ${options.priority}`]),
 		'---',
 		...(options.tasks ?? []).map((task) => `- [ ] ${task}`),
