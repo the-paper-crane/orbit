@@ -1,5 +1,19 @@
 .orbit-header {
-	margin-bottom: var(--size-4-3);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-4-3);
+	margin-bottom: var(--size-4-4);
+}
+
+.orbit-title {
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-semibold);
+}
+
+.orbit-summary {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
 }
 
 .orbit-group {
@@ -13,30 +27,104 @@
 	padding: var(--size-2-1) var(--size-4-2);
 }
 
+summary.orbit-group-name {
+	cursor: pointer;
+}
+
+.orbit-control-panel .orbit-satellite-item {
+	align-items: center;
+	gap: var(--size-4-3);
+	padding: var(--size-2-3) var(--size-4-2);
+}
+
+.orbit-satellite-item:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.orbit-satellite-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--size-2-2);
+	min-width: 0;
+}
+
+.orbit-satellite-line {
+	align-items: baseline;
+	column-gap: var(--size-4-2);
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+}
+
+.orbit-satellite-name {
+	/* in a narrow sidebar, the count moves below instead of squeezing the name */
+	flex: 1 1 45%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.orbit-satellite-count {
+	color: var(--text-muted);
+	flex: none;
+	font-size: var(--font-ui-smaller);
+}
+
+.orbit-status-indicator {
+	display: flex;
+	flex: none;
+}
+
 .orbit-status-indicator circle {
 	fill: none;
 	stroke: var(--interactive-accent);
 	stroke-width: 1.5;
 }
 
-.orbit-status-indicator.is-active circle {
+.orbit-satellite-item.orbit-is-active .orbit-status-indicator circle {
 	fill: var(--interactive-accent);
 }
 
-.orbit-status-indicator.is-drifting {
-	opacity: 0.6;
+.orbit-satellite-item.orbit-is-drifting .orbit-status-indicator {
+	opacity: 0.75;
 }
 
-.orbit-status-indicator.is-drifting circle {
-	stroke-dasharray: 2.5 2;
+.orbit-satellite-item.orbit-is-drifting .orbit-status-indicator circle {
+	stroke-dasharray: 3 2.16;
 }
 
-.orbit-status-indicator.is-decommissioned circle {
+.orbit-satellite-item.orbit-is-decommissioned .orbit-status-indicator circle {
 	stroke: var(--text-faint);
 }
 
-summary.orbit-group-name {
-	cursor: pointer;
+.orbit-progress {
+	display: flex;
+	gap: 3px;
+	height: 6px;
+}
+
+.orbit-progress span {
+	background: var(--background-modifier-border-hover);
+	border-radius: 1px;
+	flex: 1;
+}
+
+.orbit-progress .is-done {
+	background: var(--text-muted);
+}
+
+.orbit-satellite-item.orbit-is-decommissioned .orbit-progress .is-done {
+	background: var(--text-faint);
+}
+
+.orbit-progress.is-bar {
+	background: var(--background-modifier-border-hover);
+	border-radius: 1px;
+	overflow: hidden;
+}
+
+.orbit-progress.is-bar span {
+	flex: none;
 }
 
 .orbit-error {

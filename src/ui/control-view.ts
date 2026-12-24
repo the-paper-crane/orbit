@@ -1,9 +1,14 @@
 import {ItemView, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
 import {Satellite, getSatellites, isDecommissioned} from '../satellites';
+import {LaunchSatelliteModal} from './launch-modal';
 
 export const VIEW_TYPE_ORBIT_CONTROL = "orbit-control-panel";
 
+// With more tasks than this, segments get too thin to read, so show a plain bar.
+const MAX_SEGMENTS = 20;
+
 export class OrbitControlView extends ItemView {
+	private summaryEl: HTMLElement;
 	private listEl: HTMLElement;
 	private showDecommissioned = false;
 
@@ -26,7 +31,15 @@ export class OrbitControlView extends ItemView {
 	async onOpen() {
 		const { contentEl } = this;
 		contentEl.empty();
-		contentEl.createEl("h4", { text: "Satellite control panel" });
+		contentEl.addClass("orbit-control-panel");
+
+		const header = contentEl.createEl("div", { cls: "orbit-header" });
+		const heading = header.createEl("div", { cls: "orbit-heading" });
+		heading.createEl("div", { text: "Orbit", cls: "orbit-title" });
+		this.summaryEl = heading.createEl("div", { cls: "orbit-summary" });
+		header.createEl("button", { text: "Launch", cls: "mod-cta" })
+			.addEventListener('click', () => new LaunchSatelliteModal(this.app).open());
+
 		this.listEl = contentEl.createEl("div", { cls: "orbit-satellite-list" });
 		this.renderSatellites();
 
@@ -35,14 +48,26 @@ export class OrbitControlView extends ItemView {
 		this.registerEvent(this.app.metadataCache.on('resolved', refresh));
 		this.registerEvent(this.app.vault.on('rename', refresh));
 		this.registerEvent(this.app.vault.on('delete', refresh));
+		this.registerEvent(this.app.workspace.on('file-open', refresh));
 	}
 
 	private renderSatellites() {
 		const container = this.listEl;
+		const scrollTop = this.contentEl.scrollTop;
 		container.empty();
+		this.renderList(container);
+		this.contentEl.scrollTop = scrollTop;
+	}
 
+	private renderList(container: HTMLElement) {
 		const satellites = getSatellites(this.app)
 			.sort((a, b) => a.file.basename.localeCompare(b.file.basename));
+
+		const inService = satellites.filter((sat) => !isDecommissioned(sat));
+		const active = inService.filter((sat) => sat.frontmatter.status === 'active');
+		const done = inService.reduce((sum, sat) => sum + sat.progress.done, 0);
+		const total = inService.reduce((sum, sat) => sum + sat.progress.total, 0);
+		this.summaryEl.setText(`${active.length} active` + (total > 0 ? `, ${done} of ${total} tasks done` : ''));
 
 		if (satellites.length === 0) {
 			container.createEl("p", {
@@ -52,16 +77,9 @@ export class OrbitControlView extends ItemView {
 			return;
 		}
 
-		const active = satellites.filter((sat) => sat.frontmatter.status === 'active');
-		container.createEl("div", {
-			text: `Active satellites: ${active.length}`,
-			cls: "orbit-header"
-		});
-
 		const drifting: Satellite[] = [];
 		const projects = new Map<string, { folder: TFolder, satellites: Satellite[] }>();
-		for (const sat of satellites) {
-			if (isDecommissioned(sat)) continue;
+		for (const sat of inService) {
 			if (!sat.project) {
 				drifting.push(sat);
 				continue;
@@ -105,27 +123,58 @@ export class OrbitControlView extends ItemView {
 	}
 
 	private renderSatellite(container: HTMLElement, sat: Satellite) {
-		const item = container.createEl("div", { cls: "tree-item-self is-clickable orbit-satellite-item" });
-		const inner = item.createEl("div", { cls: "tree-item-inner" });
-		inner.createEl("span", {
+		const { done, total } = sat.progress;
+		const decommissioned = isDecommissioned(sat);
+		const state = decommissioned ? 'decommissioned'
+			: !sat.project ? 'drifting'
+			: sat.frontmatter.status === 'active' ? 'active' : 'inactive';
+
+		const item = container.createEl("div", {
+			cls: `tree-item-self is-clickable orbit-satellite-item orbit-is-${state}`,
+			attr: { role: "button", tabindex: "0" }
+		});
+		item.toggleClass('is-active', this.app.workspace.getActiveFile() === sat.file);
+
+		const indicator = item.createEl("span", {
+			cls: "orbit-status-indicator",
+			attr: { role: "img", 'aria-label': state.charAt(0).toUpperCase() + state.slice(1) }
+		});
+		indicator.createSvg("svg", { attr: { width: "14", height: "14", viewBox: "0 0 14 14" } })
+			.createSvg("circle", { attr: { cx: "7", cy: "7", r: "5.75" } });
+
+		const body = item.createEl("div", { cls: "orbit-satellite-body" });
+		const line = body.createEl("div", { cls: "orbit-satellite-line" });
+		line.createEl("span", {
 			text: String(sat.frontmatter.project ?? sat.file.basename),
-			cls: "tree-item-inner-text"
+			cls: "orbit-satellite-name"
 		});
+		line.createEl("span", {
+			text: total === 0 ? "No tasks"
+				: done === total && !decommissioned ? "Mission complete"
+				: `${done}/${total}`,
+			cls: "orbit-satellite-count"
+		});
+		if (total > 0) this.renderProgress(body, done, total);
 
-		const isActive = sat.frontmatter.status === 'active';
-		const state = isDecommissioned(sat) ? 'decommissioned' : !sat.project ? 'drifting' : isActive ? 'active' : 'inactive';
-		const flair = item.createEl("div", { cls: "tree-item-flair-outer" });
-		const indicator = flair.createEl("span", {
-			cls: `orbit-status-indicator is-${state}`,
-			attr: { 'aria-label': state.charAt(0).toUpperCase() + state.slice(1) }
+		const open = () => void this.app.workspace.getLeaf().openFile(sat.file);
+		item.addEventListener('click', open);
+		item.addEventListener('keydown', (event) => {
+			if (event.key !== 'Enter' && event.key !== ' ') return;
+			event.preventDefault();
+			open();
 		});
-		const svg = indicator.createSvg("svg", {
-			attr: { width: "12", height: "12", viewBox: "0 0 12 12" }
-		});
-		svg.createSvg("circle", { attr: { cx: "6", cy: "6", r: "5" } });
+	}
 
-		item.addEventListener('click', () => {
-			void this.app.workspace.getLeaf().openFile(sat.file);
-		});
+	private renderProgress(container: HTMLElement, done: number, total: number) {
+		const track = container.createEl("div", { cls: "orbit-progress", attr: { 'aria-hidden': "true" } });
+		if (total > MAX_SEGMENTS) {
+			track.addClass("is-bar");
+			track.createEl("span", { cls: "is-done" })
+				.setCssStyles({ width: `${100 * done / total}%` });
+			return;
+		}
+		for (let i = 0; i < total; i++) {
+			track.createEl("span", i < done ? { cls: "is-done" } : {});
+		}
 	}
 }

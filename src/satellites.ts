@@ -1,4 +1,4 @@
-import {App, FrontMatterCache, TFile, TFolder, normalizePath} from 'obsidian';
+import {App, FrontMatterCache, ListItemCache, TFile, TFolder, normalizePath} from 'obsidian';
 
 export const ORBIT_FOLDER = 'orbit';
 
@@ -7,6 +7,12 @@ export interface Satellite {
 	frontmatter: FrontMatterCache;
 	// The folder this satellite orbits, or null when it is drifting.
 	project: TFolder | null;
+	progress: Progress;
+}
+
+export interface Progress {
+	done: number;
+	total: number;
 }
 
 // A satellite's location is its link: <project>/orbit/<satellite>.md
@@ -18,9 +24,17 @@ export function getProjectFolder(file: TFile): TFolder | null {
 }
 
 export function getSatellite(app: App, file: TFile): Satellite | null {
-	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
+	const cache = app.metadataCache.getFileCache(file);
+	const frontmatter = cache?.frontmatter;
 	if (frontmatter?.type !== 'satellite') return null;
-	return {file, frontmatter, project: getProjectFolder(file)};
+	return {file, frontmatter, project: getProjectFolder(file), progress: getProgress(cache?.listItems)};
+}
+
+// Progress comes from the note's own checkboxes; only "[x]" counts as done.
+function getProgress(items: ListItemCache[] = []): Progress {
+	const tasks = items.filter((item) => item.task !== undefined);
+	const done = tasks.filter((item) => item.task?.toLowerCase() === 'x');
+	return {done: done.length, total: tasks.length};
 }
 
 export function getSatellites(app: App): Satellite[] {
