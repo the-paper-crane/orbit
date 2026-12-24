@@ -8,7 +8,7 @@ export class LaunchSatelliteModal extends Modal {
 	private errorEl: HTMLElement;
 	private launching = false;
 
-	constructor(app: App) {
+	constructor(app: App, private project?: TFolder) {
 		super(app);
 	}
 
@@ -33,6 +33,7 @@ export class LaunchSatelliteModal extends Modal {
 			.setDesc("Optional. Leave empty to let the satellite drift.")
 			.addText((text) => {
 				this.folderInput = text.inputEl;
+				if (this.project) text.setValue(this.project.path);
 				new FolderSuggest(this.app, text.inputEl);
 			});
 

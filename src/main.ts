@@ -1,6 +1,6 @@
-import {Notice, Plugin} from 'obsidian';
+import {Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
-import {SATELLITE_ACTIONS, addSatelliteMenuItems} from "./actions";
+import {SATELLITE_ACTIONS, addFolderMenuItems, addSatelliteMenuItems} from "./actions";
 import {getSatellite} from "./satellites";
 import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
 import {LaunchSatelliteModal} from "./ui/launch-modal";
@@ -19,9 +19,8 @@ export default class OrbitPlugin extends Plugin {
 		);
 		
 		// 
-		this.addRibbonIcon('satellite', 'Orbit', () => {
-			// 
-			new Notice('Orbit');
+		this.addRibbonIcon('satellite', 'Open satellite control panel', () => {
+			void this.activateView();
 		});
 
 		// 
@@ -55,6 +54,7 @@ export default class OrbitPlugin extends Plugin {
 		// right-click on a note in the file list or its tab, and inside an open note
 		this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
 			addSatelliteMenuItems(this.app, menu, file);
+			addFolderMenuItems(this.app, menu, file);
 		}));
 		this.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
 			addSatelliteMenuItems(this.app, menu, info.file);

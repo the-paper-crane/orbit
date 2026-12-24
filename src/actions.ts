@@ -1,6 +1,7 @@
-import {App, Menu, Notice, TAbstractFile, TFile} from 'obsidian';
-import {Satellite, getSatellite, isDecommissioned, setSatelliteStatus} from './satellites';
+import {App, Menu, Notice, TAbstractFile, TFile, TFolder} from 'obsidian';
+import {Satellite, getProjectFolders, getSatellite, isDecommissioned, setSatelliteStatus} from './satellites';
 import {AttachSatelliteModal} from './ui/attach-modal';
+import {LaunchSatelliteModal} from './ui/launch-modal';
 
 interface SatelliteAction {
 	commandId: string;
@@ -51,6 +52,16 @@ export function addSatelliteMenuItems(app: App, menu: Menu, file: TAbstractFile 
 			.setIcon(action.icon)
 			.onClick(() => action.run(app, satellite)));
 	}
+}
+
+// Adds nothing unless the file is a folder that satellites can orbit.
+export function addFolderMenuItems(app: App, menu: Menu, file: TAbstractFile) {
+	if (!(file instanceof TFolder) || file.isRoot() || !getProjectFolders(app).includes(file)) return;
+	menu.addItem((item) => item
+		.setSection('orbit')
+		.setTitle('Launch satellite here')
+		.setIcon('rocket')
+		.onClick(() => new LaunchSatelliteModal(app, file).open()));
 }
 
 async function changeStatus(app: App, { file }: Satellite, status: 'active' | 'decommissioned') {
