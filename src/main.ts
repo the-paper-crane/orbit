@@ -1,7 +1,9 @@
-import {App, ItemView, Modal, Notice, Plugin, Setting, WorkspaceLeaf} from 'obsidian';
+import {Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
-
-const VIEW_TYPE_ORBIT_CONTROL = "orbit-control-panel";
+import {SATELLITE_ACTIONS, addFolderMenuItems, addSatelliteMenuItems} from "./actions";
+import {getSatellite} from "./satellites";
+import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
+import {LaunchSatelliteModal} from "./ui/launch-modal";
 
 export default class OrbitPlugin extends Plugin {
 	settings: OrbitSettings;
@@ -17,9 +19,8 @@ export default class OrbitPlugin extends Plugin {
 		);
 		
 		// 
-		this.addRibbonIcon('satellite', 'Orbit', () => {
-			// 
-			new Notice('Orbit');
+		this.addRibbonIcon('satellite', 'Open satellite control panel', () => {
+			void this.activateView();
 		});
 
 		// 
@@ -31,11 +32,33 @@ export default class OrbitPlugin extends Plugin {
 			id: 'launch-satellite',
 			name: 'Launch satellite',
 			callback: () => {
-				new LaunchSatelliteModal(this.app, (projectTitle) => {
-					void this.createSatelliteNote(projectTitle);
-				}).open();
+				new LaunchSatelliteModal(this.app).open();
 			}
 		});
+
+		// each command is only offered while a satellite it applies to is open
+		for (const action of SATELLITE_ACTIONS) {
+			this.addCommand({
+				id: action.commandId,
+				name: action.commandName,
+				checkCallback: (checking) => {
+					const file = this.app.workspace.getActiveFile();
+					const satellite = file && getSatellite(this.app, file);
+					if (!satellite || !action.isAvailable(satellite)) return false;
+					if (!checking) action.run(this.app, satellite);
+					return true;
+				}
+			});
+		}
+
+		// right-click on a note in the file list or its tab, and inside an open note
+		this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
+			addSatelliteMenuItems(this.app, menu, file);
+			addFolderMenuItems(this.app, menu, file);
+		}));
+		this.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
+			addSatelliteMenuItems(this.app, menu, info.file);
+		}));
 		
 		//
 		this.addCommand({
@@ -49,35 +72,6 @@ export default class OrbitPlugin extends Plugin {
 		// 
 		this.addSettingTab(new OrbitSettingTab(this.app, this));
 
-	}
-
-	//
-	async createSatelliteNote(projectTitle: string) {
-		//
-		const fileName = `SAT-${projectTitle}.md`;
-		const today = new Date().toISOString().split('T')[0];
-		
-		//
-		const frontmatter = [
-			'---',
-			'type: satellite',
-			'satellite-id: SAT-001',
-			`project: ${projectTitle}`,
-			'status: active',
-			'constellation:',
-			`launched: ${today}`,
-			'---',
-			''
-		].join('\n');
-		const content = `${frontmatter}`
-		
-		//
-		try {
-			await this.app.vault.create(fileName, content);
-			new Notice(`Launching SAT-${projectTitle}...`);
-		} catch(error) {
-			new Notice(`Satellite already in orbit. \n ${String(error)}`);
-		}
 	}
 
 	// open the control panel leaf
@@ -112,160 +106,5 @@ export default class OrbitPlugin extends Plugin {
 	//
 	async saveSettings() {
 		await this.saveData(this.settings);
-	}
-}
-
-class LaunchSatelliteModal extends Modal {
-    result: string;
-    onSubmit: (result: string) => void;
-
-	// set up the modal
-    constructor(app: App, onSubmit: (result: string) => void) {
-        super(app);
-        this.onSubmit = onSubmit;
-    }
-
-	// build UI here
-    onOpen() {
-        const { contentEl } = this;
-        
-        contentEl.createEl("h2", { text: "Launch new satellite" });
-
-        new Setting(contentEl)
-            .setName("Project name")
-            .addText((text) =>
-                text.onChange((value) => {
-                    this.result = value;
-                })
-            );
-
-        new Setting(contentEl)
-            .addButton((btn) =>
-                btn
-                    .setButtonText("Launch")
-                    .setCta()
-                    .onClick(() => {
-                        this.close();
-                        this.onSubmit(this.result);
-                    })
-            );
-    }
-
-    onClose() {
-        const { contentEl } = this;
-        contentEl.empty();
-    }
-}
-
-class OrbitControlView extends ItemView {
-    constructor(leaf: WorkspaceLeaf) {
-        super(leaf);
-    }
-
-	//
-    getViewType() {
-        return VIEW_TYPE_ORBIT_CONTROL;
-    }
-
-	//
-    getDisplayText() {
-        return "Orbit";
-    }
-
-	//
-    getIcon() {
-        return "satellite";
-    }
-
-	//
-    async onOpen() {
-        const { contentEl } = this;
-        contentEl.empty();
-        
-        contentEl.createEl("h4", { text: "Satellite control panel" });
-        
-        // 
-        const satelliteList = contentEl.createEl("div", { cls: "orbit-satellite-list" });
-        await this.renderSatellites(satelliteList);
-    }
-
-	//
-    async onClose() {
-        // 
-    }
-
-	//
-    async renderSatellites(container: HTMLElement) {
-		container.empty();
-		
-		// 
-		const files = this.app.vault.getMarkdownFiles();
-		
-		const satellites = [];
-		
-		// 
-		for (const file of files) {
-			const cache = this.app.metadataCache.getFileCache(file);
-			
-			if (cache?.frontmatter && cache.frontmatter.type === 'satellite') {
-				satellites.push({
-					file: file,
-					frontmatter: cache.frontmatter
-				});
-			}
-		}
-		
-    
-		//
-		if (satellites.length === 0) {
-			container.createEl("p", { 
-				text: "Orbit is empty. Launch to start...",
-				cls: "orbit-empty-state"
-			});
-			return;
-		}
-		
-		const header = container.createEl("div", { 
-			text: `Active satellites: ${satellites.length}`,
-			cls: "orbit-header"
-		});
-		header.setCssStyles({ marginBottom: "12px" });
-		
-		// 
-		const list = container.createEl("div", { cls: "orbit-satellite-container" });
-		
-		for (const sat of satellites) {
-			const item = list.createEl("div", { cls: "tree-item-self is-clickable orbit-satellite-item" });
-			
-			const itemInner = item.createEl("div", { cls: "tree-item-inner" });
-			itemInner.createEl("span", { 
-				text: (sat.frontmatter.project as string) || "Unknown Mission",
-				cls: "tree-item-inner-text"
-			});
-			
-			const itemFlair = item.createEl("div", { cls: "tree-item-flair-outer" });
-			const statusIndicator = itemFlair.createEl("span", { cls: "orbit-status-indicator" });
-
-			//
-			const isActive = sat.frontmatter.status === 'active';
-			const svg = statusIndicator.createSvg("svg", {
-				attr: { width: "12", height: "12", viewBox: "0 0 12 12" }
-			  });
-			  svg.createSvg("circle", {
-				attr: {
-				  cx: "6",
-				  cy: "6",
-				  r: "5",
-				  fill: isActive ? 'var(--interactive-accent)' : 'none',
-				  stroke: "var(--interactive-accent)",
-				  "stroke-width": "1.5"
-				}
-			  });
-			
-			// 
-			item.addEventListener('click', () => {
-				void this.app.workspace.getLeaf().openFile(sat.file);
-			});
-		}
 	}
 }
