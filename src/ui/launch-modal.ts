@@ -1,5 +1,7 @@
-import {App, Modal, Notice, Setting, TFolder, normalizePath} from 'obsidian';
-import {createSatelliteNote} from '../satellites';
+import {Modal, Notice, Setting, TFolder, normalizePath} from 'obsidian';
+import type OrbitPlugin from '../main';
+import {Priority, SatelliteOptions, createSatelliteNote} from '../satellites';
+import {getLaunchDefaults, priorityLabels} from '../settings';
 import {FolderSuggest} from './folder-suggest';
 
 export class LaunchSatelliteModal extends Modal {
@@ -7,9 +9,12 @@ export class LaunchSatelliteModal extends Modal {
 	private folderInput: HTMLInputElement;
 	private errorEl: HTMLElement;
 	private launching = false;
+	private options: SatelliteOptions;
+	private closeDateInput?: HTMLInputElement;
 
-	constructor(app: App, private project?: TFolder) {
-		super(app);
+	constructor(plugin: OrbitPlugin, private project?: TFolder) {
+		super(plugin.app);
+		this.options = getLaunchDefaults(plugin.settings);
 	}
 
 	onOpen() {
@@ -36,6 +41,27 @@ export class LaunchSatelliteModal extends Modal {
 				if (this.project) text.setValue(this.project.path);
 				new FolderSuggest(this.app, text.inputEl);
 			});
+
+		if (this.options.close !== undefined) {
+			new Setting(contentEl)
+				.setName("Close date")
+				.setDesc("Optional. When it is due.")
+				.addText((text) => {
+					text.inputEl.type = "date";
+					this.closeDateInput = text.inputEl;
+				});
+		}
+
+		if (this.options.priority !== undefined) {
+			new Setting(contentEl)
+				.setName("Priority")
+				.addDropdown((dropdown) => dropdown
+					.addOptions(priorityLabels())
+					.setValue(this.options.priority ?? '')
+					.onChange((value) => {
+						this.options.priority = value as Priority;
+					}));
+		}
 
 		this.errorEl = contentEl.createEl("p", { cls: "orbit-error", attr: { role: "alert" } });
 
@@ -67,7 +93,11 @@ export class LaunchSatelliteModal extends Modal {
 		this.launching = true;
 		this.errorEl.empty();
 		try {
-			const file = await createSatelliteNote(this.app, this.titleInput.value, this.getProject());
+			if (this.closeDateInput) {
+				if (this.closeDateInput.validity.badInput) throw new Error('Enter a full close date, or clear it.');
+				this.options.close = this.closeDateInput.value;
+			}
+			const file = await createSatelliteNote(this.app, this.titleInput.value, this.getProject(), this.options);
 			new Notice(`Launched ${file.basename}`);
 			this.close();
 		} catch (error) {

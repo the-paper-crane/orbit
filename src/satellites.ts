@@ -2,6 +2,16 @@ import {App, FrontMatterCache, ListItemCache, TFile, TFolder, normalizePath} fro
 
 export const ORBIT_FOLDER = 'orbit';
 
+export const PRIORITIES = ['low', 'medium', 'high'] as const;
+export type Priority = typeof PRIORITIES[number];
+
+// Properties left undefined are not written to the note; an empty close date is written blank.
+export interface SatelliteOptions {
+	close?: string;
+	priority?: Priority;
+	tasks?: string[];
+}
+
 export interface Satellite {
 	file: TFile;
 	frontmatter: FrontMatterCache;
@@ -41,6 +51,15 @@ export function getSatellites(app: App): Satellite[] {
 	return app.vault.getMarkdownFiles()
 		.map((file) => getSatellite(app, file))
 		.filter((satellite): satellite is Satellite => satellite !== null);
+}
+
+// The date a satellite is due back, or null when it is blank or not a real date.
+export function getCloseDate({frontmatter}: Satellite): Date | null {
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(frontmatter.close ?? ''));
+	if (!match) return null;
+	const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])];
+	const date = new Date(year, month, day);
+	return date.getMonth() === month && date.getDate() === day ? date : null;
 }
 
 export function isDecommissioned(satellite: Satellite): boolean {
@@ -93,7 +112,7 @@ export async function prepareSatellitePath(app: App, fileName: string, project: 
 	return path;
 }
 
-export async function createSatelliteNote(app: App, title: string, project: TFolder | null): Promise<TFile> {
+export async function createSatelliteNote(app: App, title: string, project: TFolder | null, options: SatelliteOptions = {}): Promise<TFile> {
 	const cleanTitle = title.trim();
 	if (!cleanTitle) throw new Error('Enter a satellite name.');
 	const path = await prepareSatellitePath(app, toFileName(cleanTitle), project);
@@ -108,7 +127,10 @@ export async function createSatelliteNote(app: App, title: string, project: TFol
 		'status: active',
 		'constellation:',
 		`launched: ${today}`,
+		...(options.close === undefined ? [] : [`close: ${options.close}`.trim()]),
+		...(options.priority === undefined ? [] : [`priority: ${options.priority}`]),
 		'---',
+		...(options.tasks ?? []).map((task) => `- [ ] ${task}`),
 		''
 	].join('\n');
 

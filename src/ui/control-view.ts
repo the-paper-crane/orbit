@@ -1,19 +1,18 @@
 import {ItemView, Menu, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
 import {addSatelliteMenuItems} from '../actions';
 import {Satellite, getSatellites, isDecommissioned} from '../satellites';
+import type OrbitPlugin from '../main';
 import {LaunchSatelliteModal} from './launch-modal';
+import {renderSatelliteRow, toSatelliteRow} from './satellite-row';
 
 export const VIEW_TYPE_ORBIT_CONTROL = "orbit-control-panel";
-
-// With more tasks than this, segments get too thin to read, so show a plain bar.
-const MAX_SEGMENTS = 20;
 
 export class OrbitControlView extends ItemView {
 	private summaryEl: HTMLElement;
 	private listEl: HTMLElement;
 	private showDecommissioned = false;
 
-	constructor(leaf: WorkspaceLeaf) {
+	constructor(leaf: WorkspaceLeaf, private plugin: OrbitPlugin) {
 		super(leaf);
 	}
 
@@ -39,7 +38,7 @@ export class OrbitControlView extends ItemView {
 		heading.createEl("div", { text: "Orbit", cls: "orbit-title" });
 		this.summaryEl = heading.createEl("div", { cls: "orbit-summary" });
 		header.createEl("button", { text: "Launch", cls: "mod-cta" })
-			.addEventListener('click', () => new LaunchSatelliteModal(this.app).open());
+			.addEventListener('click', () => new LaunchSatelliteModal(this.plugin).open());
 
 		this.listEl = contentEl.createEl("div", { cls: "orbit-satellite-list" });
 		this.renderSatellites();
@@ -124,38 +123,10 @@ export class OrbitControlView extends ItemView {
 	}
 
 	private renderSatellite(container: HTMLElement, sat: Satellite) {
-		const { done, total } = sat.progress;
-		const decommissioned = isDecommissioned(sat);
-		const state = decommissioned ? 'decommissioned'
-			: !sat.project ? 'drifting'
-			: sat.frontmatter.status === 'active' ? 'active' : 'inactive';
-
-		const item = container.createEl("div", {
-			cls: `tree-item-self is-clickable orbit-satellite-item orbit-is-${state}`,
-			attr: { role: "button", tabindex: "0" }
-		});
+		const item = renderSatelliteRow(container, toSatelliteRow(sat));
+		item.addClass("is-clickable");
+		item.setAttrs({ role: "button", tabindex: "0" });
 		item.toggleClass('is-active', this.app.workspace.getActiveFile() === sat.file);
-
-		const indicator = item.createEl("span", {
-			cls: "orbit-status-indicator",
-			attr: { role: "img", 'aria-label': state.charAt(0).toUpperCase() + state.slice(1) }
-		});
-		indicator.createSvg("svg", { attr: { width: "14", height: "14", viewBox: "0 0 14 14" } })
-			.createSvg("circle", { attr: { cx: "7", cy: "7", r: "5.75" } });
-
-		const body = item.createEl("div", { cls: "orbit-satellite-body" });
-		const line = body.createEl("div", { cls: "orbit-satellite-line" });
-		line.createEl("span", {
-			text: String(sat.frontmatter.project ?? sat.file.basename),
-			cls: "orbit-satellite-name"
-		});
-		line.createEl("span", {
-			text: total === 0 ? "No tasks"
-				: done === total && !decommissioned ? "Mission complete"
-				: `${done}/${total}`,
-			cls: "orbit-satellite-count"
-		});
-		if (total > 0) this.renderProgress(body, done, total);
 
 		const open = () => void this.app.workspace.getLeaf().openFile(sat.file);
 		item.addEventListener('click', open);
@@ -170,18 +141,5 @@ export class OrbitControlView extends ItemView {
 			event.preventDefault();
 			open();
 		});
-	}
-
-	private renderProgress(container: HTMLElement, done: number, total: number) {
-		const track = container.createEl("div", { cls: "orbit-progress", attr: { 'aria-hidden': "true" } });
-		if (total > MAX_SEGMENTS) {
-			track.addClass("is-bar");
-			track.createEl("span", { cls: "is-done" })
-				.setCssStyles({ width: `${100 * done / total}%` });
-			return;
-		}
-		for (let i = 0; i < total; i++) {
-			track.createEl("span", i < done ? { cls: "is-done" } : {});
-		}
 	}
 }
