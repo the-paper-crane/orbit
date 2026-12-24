@@ -1,10 +1,11 @@
 import {ItemView, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
-import {Satellite, getSatellites} from '../satellites';
+import {Satellite, getSatellites, isDecommissioned} from '../satellites';
 
 export const VIEW_TYPE_ORBIT_CONTROL = "orbit-control-panel";
 
 export class OrbitControlView extends ItemView {
 	private listEl: HTMLElement;
+	private showDecommissioned = false;
 
 	constructor(leaf: WorkspaceLeaf) {
 		super(leaf);
@@ -60,6 +61,7 @@ export class OrbitControlView extends ItemView {
 		const drifting: Satellite[] = [];
 		const projects = new Map<string, { folder: TFolder, satellites: Satellite[] }>();
 		for (const sat of satellites) {
+			if (isDecommissioned(sat)) continue;
 			if (!sat.project) {
 				drifting.push(sat);
 				continue;
@@ -77,6 +79,22 @@ export class OrbitControlView extends ItemView {
 		if (drifting.length > 0) {
 			this.renderGroup(container, "Drifting", drifting);
 		}
+		this.renderDecommissioned(container, satellites.filter(isDecommissioned));
+	}
+
+	private renderDecommissioned(container: HTMLElement, satellites: Satellite[]) {
+		if (satellites.length === 0) return;
+		const details = container.createEl("details", { cls: "orbit-group" });
+		details.open = this.showDecommissioned;
+		// remember the choice, because the list is rebuilt on every refresh
+		details.addEventListener('toggle', () => {
+			this.showDecommissioned = details.open;
+		});
+		details.createEl("summary", {
+			text: `Decommissioned (${satellites.length})`,
+			cls: "orbit-group-name"
+		});
+		for (const sat of satellites) this.renderSatellite(details, sat);
 	}
 
 	private renderGroup(container: HTMLElement, name: string, satellites: Satellite[], path?: string) {
@@ -95,7 +113,7 @@ export class OrbitControlView extends ItemView {
 		});
 
 		const isActive = sat.frontmatter.status === 'active';
-		const state = !sat.project ? 'drifting' : isActive ? 'active' : 'inactive';
+		const state = isDecommissioned(sat) ? 'decommissioned' : !sat.project ? 'drifting' : isActive ? 'active' : 'inactive';
 		const flair = item.createEl("div", { cls: "tree-item-flair-outer" });
 		const indicator = flair.createEl("span", {
 			cls: `orbit-status-indicator is-${state}`,

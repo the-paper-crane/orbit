@@ -31,6 +31,14 @@
 	stroke-dasharray: 2.5 2;
 }
 
+.orbit-status-indicator.is-decommissioned circle {
+	stroke: var(--text-faint);
+}
+
+summary.orbit-group-name {
+	cursor: pointer;
+}
+
 .orbit-error {
 	color: var(--text-error);
 }

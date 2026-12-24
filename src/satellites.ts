@@ -29,6 +29,16 @@ export function getSatellites(app: App): Satellite[] {
 		.filter((satellite): satellite is Satellite => satellite !== null);
 }
 
+export function isDecommissioned(satellite: Satellite): boolean {
+	return satellite.frontmatter.status === 'decommissioned';
+}
+
+export async function setSatelliteStatus(app: App, file: TFile, status: 'active' | 'decommissioned') {
+	await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+		frontmatter.status = status;
+	});
+}
+
 export function getProjectFolders(app: App): TFolder[] {
 	return app.vault.getAllFolders()
 		.filter((folder) => !folder.path.split('/').includes(ORBIT_FOLDER))
