@@ -1,8 +1,40 @@
-/*
+.orbit-header {
+	margin-bottom: var(--size-4-3);
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+.orbit-group {
+	margin-bottom: var(--size-4-3);
+}
 
-If your plugin does not need CSS, delete this file.
+.orbit-group-name {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	padding: var(--size-2-1) var(--size-4-2);
+}
 
-*/
+.orbit-status-indicator circle {
+	fill: none;
+	stroke: var(--interactive-accent);
+	stroke-width: 1.5;
+}
+
+.orbit-status-indicator.is-active circle {
+	fill: var(--interactive-accent);
+}
+
+.orbit-status-indicator.is-drifting {
+	opacity: 0.6;
+}
+
+.orbit-status-indicator.is-drifting circle {
+	stroke-dasharray: 2.5 2;
+}
+
+.orbit-error {
+	color: var(--text-error);
+}
+
+.orbit-error:empty {
+	display: none;
+}
