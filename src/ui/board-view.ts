@@ -8,7 +8,7 @@ import {LaunchSatelliteModal} from './launch-modal';
 import {renderCloseDate, renderCount, renderIndicator, renderProgress, toSatelliteRow} from './satellite-row';
 
 export const VIEW_TYPE_ORBIT_BOARD = "orbit-board";
-export const BOARD_ICON = "square-kanban";
+export const BOARD_ICON = "rectangle-horizontal";
 
 const COLUMNS: { status: SatelliteStatus, name: string }[] = [
 	{ status: 'inactive', name: "Preparing" },
