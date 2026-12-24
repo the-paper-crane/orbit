@@ -1,7 +1,7 @@
 import {Notice, Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
-import {getSatellite, isDecommissioned, setSatelliteStatus} from "./satellites";
-import {AttachSatelliteModal} from "./ui/attach-modal";
+import {SATELLITE_ACTIONS, addSatelliteMenuItems} from "./actions";
+import {getSatellite} from "./satellites";
 import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
 import {LaunchSatelliteModal} from "./ui/launch-modal";
 
@@ -37,32 +37,28 @@ export default class OrbitPlugin extends Plugin {
 			}
 		});
 
-		// only offered while a satellite that is still in service is open
-		this.addCommand({
-			id: 'decommission-satellite',
-			name: 'Decommission satellite',
-			checkCallback: (checking) => this.changeStatus(checking, 'decommissioned')
-		});
+		// each command is only offered while a satellite it applies to is open
+		for (const action of SATELLITE_ACTIONS) {
+			this.addCommand({
+				id: action.commandId,
+				name: action.commandName,
+				checkCallback: (checking) => {
+					const file = this.app.workspace.getActiveFile();
+					const satellite = file && getSatellite(this.app, file);
+					if (!satellite || !action.isAvailable(satellite)) return false;
+					if (!checking) action.run(this.app, satellite);
+					return true;
+				}
+			});
+		}
 
-		// only offered while a decommissioned satellite is open
-		this.addCommand({
-			id: 'reactivate-satellite',
-			name: 'Reactivate satellite',
-			checkCallback: (checking) => this.changeStatus(checking, 'active')
-		});
-
-		// only offered while a drifting satellite is open
-		this.addCommand({
-			id: 'attach-satellite',
-			name: 'Attach satellite to project',
-			checkCallback: (checking) => {
-				const file = this.app.workspace.getActiveFile();
-				const satellite = file && getSatellite(this.app, file);
-				if (!satellite || satellite.project) return false;
-				if (!checking) new AttachSatelliteModal(this.app, satellite).open();
-				return true;
-			}
-		});
+		// right-click on a note in the file list or its tab, and inside an open note
+		this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
+			addSatelliteMenuItems(this.app, menu, file);
+		}));
+		this.registerEvent(this.app.workspace.on('editor-menu', (menu, _editor, info) => {
+			addSatelliteMenuItems(this.app, menu, info.file);
+		}));
 		
 		//
 		this.addCommand({
@@ -76,19 +72,6 @@ export default class OrbitPlugin extends Plugin {
 		// 
 		this.addSettingTab(new OrbitSettingTab(this.app, this));
 
-	}
-
-	private changeStatus(checking: boolean, status: 'active' | 'decommissioned'): boolean {
-		const file = this.app.workspace.getActiveFile();
-		const satellite = file && getSatellite(this.app, file);
-		if (!satellite || isDecommissioned(satellite) === (status === 'decommissioned')) return false;
-		if (!checking) {
-			setSatelliteStatus(this.app, satellite.file, status).then(
-				() => new Notice(`${satellite.file.basename} ${status === 'active' ? 'reactivated' : 'decommissioned'}`),
-				(error) => new Notice(`Could not update satellite. ${String(error)}`)
-			);
-		}
-		return true;
 	}
 
 	// open the control panel leaf

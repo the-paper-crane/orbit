@@ -1,4 +1,5 @@
-import {ItemView, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
+import {ItemView, Menu, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
+import {addSatelliteMenuItems} from '../actions';
 import {Satellite, getSatellites, isDecommissioned} from '../satellites';
 import {LaunchSatelliteModal} from './launch-modal';
 
@@ -158,6 +159,12 @@ export class OrbitControlView extends ItemView {
 
 		const open = () => void this.app.workspace.getLeaf().openFile(sat.file);
 		item.addEventListener('click', open);
+		item.addEventListener('contextmenu', (event) => {
+			event.preventDefault();
+			const menu = new Menu();
+			addSatelliteMenuItems(this.app, menu, sat.file);
+			menu.showAtMouseEvent(event);
+		});
 		item.addEventListener('keydown', (event) => {
 			if (event.key !== 'Enter' && event.key !== ' ') return;
 			event.preventDefault();
