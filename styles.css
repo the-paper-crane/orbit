@@ -31,7 +31,7 @@ summary.orbit-group-name {
 	cursor: pointer;
 }
 
-.orbit-control-panel .orbit-satellite-item {
+.tree-item-self.orbit-satellite-item {
 	align-items: center;
 	gap: var(--size-4-3);
 	padding: var(--size-2-3) var(--size-4-2);
@@ -68,6 +68,15 @@ summary.orbit-group-name {
 	color: var(--text-muted);
 	flex: none;
 	font-size: var(--font-ui-smaller);
+}
+
+.orbit-splashdown {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.orbit-splashdown.is-overdue {
+	color: var(--text-error);
 }
 
 .orbit-status-indicator {
@@ -133,4 +142,59 @@ summary.orbit-group-name {
 
 .orbit-error:empty {
 	display: none;
+}
+
+.orbit-checklist-setting textarea {
+	resize: vertical;
+	width: 100%;
+}
+
+.orbit-checklist-setting .setting-item-control {
+	flex: 2;
+}
+
+.orbit-preview-intro {
+	margin: 0 0 var(--size-4-3);
+}
+
+.orbit-preview {
+	align-items: start;
+	display: grid;
+	gap: var(--size-4-4);
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.orbit-preview-card {
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	padding: var(--size-4-4);
+}
+
+.orbit-preview-title {
+	font-weight: var(--font-semibold);
+	margin-bottom: var(--size-4-2);
+}
+
+.orbit-preview-property,
+.orbit-preview-task {
+	display: flex;
+	font-size: var(--font-ui-small);
+	gap: var(--size-4-2);
+	overflow-wrap: anywhere;
+	padding: var(--size-2-1) 0;
+}
+
+.orbit-preview-property span:first-child {
+	color: var(--text-muted);
+	flex: 0 0 96px;
+}
+
+.orbit-preview-checkbox {
+	border: 1px solid var(--checkbox-border-color);
+	border-radius: var(--checkbox-radius);
+	flex: none;
+	height: 14px;
+	margin-top: 2px;
+	width: 14px;
 }
