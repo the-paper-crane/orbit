@@ -1,45 +1,92 @@
-import {App, FrontMatterCache, Notice, TFile} from 'obsidian';
+import {App, FrontMatterCache, TFile, TFolder, normalizePath} from 'obsidian';
+
+export const ORBIT_FOLDER = 'orbit';
 
 export interface Satellite {
 	file: TFile;
 	frontmatter: FrontMatterCache;
+	// The folder this satellite orbits, or null when it is drifting.
+	project: TFolder | null;
+}
+
+// A satellite's location is its link: <project>/orbit/<satellite>.md
+export function getProjectFolder(file: TFile): TFolder | null {
+	const parent = file.parent;
+	if (!parent || parent.name !== ORBIT_FOLDER) return null;
+	const project = parent.parent;
+	return project && !project.isRoot() ? project : null;
+}
+
+export function getSatellite(app: App, file: TFile): Satellite | null {
+	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
+	if (frontmatter?.type !== 'satellite') return null;
+	return {file, frontmatter, project: getProjectFolder(file)};
 }
 
 export function getSatellites(app: App): Satellite[] {
-	const satellites: Satellite[] = [];
-	for (const file of app.vault.getMarkdownFiles()) {
-		const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
-		if (frontmatter && frontmatter.type === 'satellite') {
-			satellites.push({file, frontmatter});
-		}
-	}
-	return satellites;
+	return app.vault.getMarkdownFiles()
+		.map((file) => getSatellite(app, file))
+		.filter((satellite): satellite is Satellite => satellite !== null);
 }
 
-export async function createSatelliteNote(app: App, projectTitle: string) {
-	//
-	const fileName = `SAT-${projectTitle}.md`;
+export function getProjectFolders(app: App): TFolder[] {
+	return app.vault.getAllFolders()
+		.filter((folder) => !folder.path.split('/').includes(ORBIT_FOLDER))
+		.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+function nextSatelliteId(app: App): string {
+	let highest = 0;
+	for (const {frontmatter} of getSatellites(app)) {
+		const match = /^SAT-(\d+)$/.exec(String(frontmatter['satellite-id']));
+		if (match) highest = Math.max(highest, Number(match[1]));
+	}
+	return `SAT-${String(highest + 1).padStart(3, '0')}`;
+}
+
+// Drop characters that file systems or Obsidian links cannot handle.
+// The full title is still kept in the note's properties.
+function toFileName(title: string): string {
+	const safe = title
+		.replace(/[\\/:*?"<>|#^[\]]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/[. ]+$/, '');
+	if (!safe) throw new Error('Enter a name containing letters or numbers.');
+	return `SAT-${safe}.md`;
+}
+
+// Find a free path for a satellite, creating the project's orbit folder if needed.
+export async function prepareSatellitePath(app: App, fileName: string, project: TFolder | null): Promise<string> {
+	const folderPath = project ? normalizePath(`${project.path}/${ORBIT_FOLDER}`) : '';
+	const path = folderPath ? `${folderPath}/${fileName}` : fileName;
+	if (app.vault.getAbstractFileByPath(path)) {
+		throw new Error(`"${path}" already exists.`);
+	}
+	if (folderPath && !app.vault.getFolderByPath(folderPath)) {
+		await app.vault.createFolder(folderPath);
+	}
+	return path;
+}
+
+export async function createSatelliteNote(app: App, title: string, project: TFolder | null): Promise<TFile> {
+	const cleanTitle = title.trim();
+	if (!cleanTitle) throw new Error('Enter a satellite name.');
+	const path = await prepareSatellitePath(app, toFileName(cleanTitle), project);
 	const today = new Date().toISOString().split('T')[0];
 
-	//
-	const frontmatter = [
+	const content = [
 		'---',
 		'type: satellite',
-		'satellite-id: SAT-001',
-		`project: ${projectTitle}`,
+		`satellite-id: ${nextSatelliteId(app)}`,
+		// A JSON string is also valid YAML, so any title is safe here.
+		`project: ${JSON.stringify(cleanTitle)}`,
 		'status: active',
 		'constellation:',
 		`launched: ${today}`,
 		'---',
 		''
 	].join('\n');
-	const content = `${frontmatter}`
 
-	//
-	try {
-		await app.vault.create(fileName, content);
-		new Notice(`Launching SAT-${projectTitle}...`);
-	} catch(error) {
-		new Notice(`Satellite already in orbit. \n ${String(error)}`);
-	}
+	return app.vault.create(path, content);
 }

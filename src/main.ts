@@ -1,6 +1,7 @@
 import {Notice, Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
-import {createSatelliteNote} from "./satellites";
+import {getSatellite} from "./satellites";
+import {AttachSatelliteModal} from "./ui/attach-modal";
 import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
 import {LaunchSatelliteModal} from "./ui/launch-modal";
 
@@ -32,9 +33,20 @@ export default class OrbitPlugin extends Plugin {
 			id: 'launch-satellite',
 			name: 'Launch satellite',
 			callback: () => {
-				new LaunchSatelliteModal(this.app, (projectTitle) => {
-					void createSatelliteNote(this.app, projectTitle);
-				}).open();
+				new LaunchSatelliteModal(this.app).open();
+			}
+		});
+
+		// only offered while a drifting satellite is open
+		this.addCommand({
+			id: 'attach-satellite',
+			name: 'Attach satellite to project',
+			checkCallback: (checking) => {
+				const file = this.app.workspace.getActiveFile();
+				const satellite = file && getSatellite(this.app, file);
+				if (!satellite || satellite.project) return false;
+				if (!checking) new AttachSatelliteModal(this.app, satellite).open();
+				return true;
 			}
 		});
 		
