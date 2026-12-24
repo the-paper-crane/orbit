@@ -19,7 +19,7 @@ export default class OrbitPlugin extends Plugin {
 		);
 		
 		// 
-		this.addRibbonIcon('satellite', 'Open satellite control panel', () => {
+		this.addRibbonIcon('square', 'Open satellite control panel', () => {
 			void this.activateView();
 		});
 

@@ -18,7 +18,7 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'attach-satellite',
 		commandName: 'Attach satellite to project',
 		menuTitle: 'Attach to project',
-		icon: 'orbit',
+		icon: 'folder',
 		isAvailable: (satellite) => !satellite.project,
 		run: (app, satellite) => new AttachSatelliteModal(app, satellite).open()
 	},
@@ -26,7 +26,7 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'decommission-satellite',
 		commandName: 'Decommission satellite',
 		menuTitle: 'Decommission satellite',
-		icon: 'power-off',
+		icon: 'package',
 		isAvailable: (satellite) => !isDecommissioned(satellite),
 		run: (app, satellite) => void changeStatus(app, satellite, 'decommissioned')
 	},
@@ -34,7 +34,7 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'reactivate-satellite',
 		commandName: 'Reactivate satellite',
 		menuTitle: 'Reactivate satellite',
-		icon: 'power',
+		icon: 'undo-2',
 		isAvailable: isDecommissioned,
 		run: (app, satellite) => void changeStatus(app, satellite, 'active')
 	}
@@ -60,7 +60,7 @@ export function addFolderMenuItems(app: App, menu: Menu, file: TAbstractFile) {
 	menu.addItem((item) => item
 		.setSection('orbit')
 		.setTitle('Launch satellite here')
-		.setIcon('rocket')
+		.setIcon('satellite')
 		.onClick(() => new LaunchSatelliteModal(app, file).open()));
 }
 

@@ -26,7 +26,7 @@ export class OrbitControlView extends ItemView {
 	}
 
 	getIcon() {
-		return "satellite";
+		return "square";
 	}
 
 	async onOpen() {
