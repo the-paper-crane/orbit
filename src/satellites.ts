@@ -5,6 +5,8 @@ export const ORBIT_FOLDER = 'orbit';
 export const PRIORITIES = ['low', 'medium', 'high'] as const;
 export type Priority = typeof PRIORITIES[number];
 
+export type SatelliteStatus = 'inactive' | 'active' | 'decommissioned';
+
 // Properties left undefined are not written to the note; an empty close date is written blank.
 export interface SatelliteOptions {
 	close?: string;
@@ -62,11 +64,17 @@ export function getCloseDate({frontmatter}: Satellite): Date | null {
 	return date.getMonth() === month && date.getDate() === day ? date : null;
 }
 
-export function isDecommissioned(satellite: Satellite): boolean {
-	return satellite.frontmatter.status === 'decommissioned';
+// Anything that is not active or decommissioned counts as inactive.
+export function getStatus({frontmatter}: Satellite): SatelliteStatus {
+	const status: unknown = frontmatter.status;
+	return status === 'active' || status === 'decommissioned' ? status : 'inactive';
 }
 
-export async function setSatelliteStatus(app: App, file: TFile, status: 'active' | 'decommissioned') {
+export function isDecommissioned(satellite: Satellite): boolean {
+	return getStatus(satellite) === 'decommissioned';
+}
+
+export async function setSatelliteStatus(app: App, file: TFile, status: SatelliteStatus) {
 	await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
 		frontmatter.status = status;
 	});
@@ -110,6 +118,13 @@ export async function prepareSatellitePath(app: App, fileName: string, project: 
 		await app.vault.createFolder(folderPath);
 	}
 	return path;
+}
+
+// Move a satellite into a project's orbit, or to the vault root to let it drift.
+export async function moveSatellite(app: App, file: TFile, project: TFolder | null) {
+	const path = await prepareSatellitePath(app, file.name, project);
+	// renameFile also updates links to the note.
+	await app.fileManager.renameFile(file, path);
 }
 
 export async function createSatelliteNote(app: App, title: string, project: TFolder | null, options: SatelliteOptions = {}): Promise<TFile> {

@@ -90,19 +90,19 @@ summary.orbit-group-name {
 	stroke-width: 1.5;
 }
 
-.orbit-satellite-item.orbit-is-active .orbit-status-indicator circle {
+.orbit-is-active .orbit-status-indicator circle {
 	fill: var(--interactive-accent);
 }
 
-.orbit-satellite-item.orbit-is-drifting .orbit-status-indicator {
+.orbit-is-drifting .orbit-status-indicator {
 	opacity: 0.75;
 }
 
-.orbit-satellite-item.orbit-is-drifting .orbit-status-indicator circle {
+.orbit-is-drifting .orbit-status-indicator circle {
 	stroke-dasharray: 3 2.16;
 }
 
-.orbit-satellite-item.orbit-is-decommissioned .orbit-status-indicator circle {
+.orbit-is-decommissioned .orbit-status-indicator circle {
 	stroke: var(--text-faint);
 }
 
@@ -122,7 +122,7 @@ summary.orbit-group-name {
 	background: var(--text-muted);
 }
 
-.orbit-satellite-item.orbit-is-decommissioned .orbit-progress .is-done {
+.orbit-is-decommissioned .orbit-progress .is-done {
 	background: var(--text-faint);
 }
 
@@ -133,6 +133,99 @@ summary.orbit-group-name {
 }
 
 .orbit-progress.is-bar span {
+	flex: none;
+}
+
+.orbit-board-scroll {
+	/* narrow panes scroll sideways instead of crushing the cards */
+	overflow-x: auto;
+}
+
+.orbit-board-grid {
+	min-width: 540px;
+}
+
+.orbit-board-columns {
+	display: grid;
+	gap: var(--size-4-3);
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.orbit-board-heading {
+	align-items: center;
+	display: flex;
+	font-weight: var(--font-semibold);
+	gap: var(--size-4-2);
+	padding: 0 var(--size-2-2);
+}
+
+.orbit-board-count {
+	color: var(--text-muted);
+	font-weight: var(--font-normal);
+}
+
+.orbit-board-row {
+	margin-top: var(--size-4-4);
+}
+
+.orbit-board-row > summary {
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+	margin-bottom: var(--size-4-2);
+	padding: 0 var(--size-2-2);
+}
+
+.orbit-board-row > summary .orbit-status-indicator {
+	display: inline-flex;
+	margin-inline-end: var(--size-4-2);
+	vertical-align: -2px;
+}
+
+.orbit-board-row > summary .orbit-board-count {
+	margin-inline-start: var(--size-4-2);
+}
+
+.orbit-board-cell {
+	background: var(--background-secondary);
+	border-radius: var(--radius-m);
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	min-height: 84px;
+	padding: var(--size-4-2);
+}
+
+.orbit-board-cell.is-drop-target {
+	background: var(--background-modifier-hover);
+	box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+
+.orbit-board-card {
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	cursor: grab;
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-3);
+	padding: var(--size-4-2) var(--size-4-3);
+}
+
+.orbit-board-card:hover {
+	border-color: var(--background-modifier-border-hover);
+}
+
+.orbit-board-card:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.orbit-board-card.is-dragging {
+	opacity: 0.4;
+}
+
+.orbit-board-card .orbit-satellite-name {
 	flex: none;
 }
 

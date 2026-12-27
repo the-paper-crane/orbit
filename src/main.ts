@@ -2,6 +2,7 @@ import {Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
 import {SATELLITE_ACTIONS, addFolderMenuItems, addSatelliteMenuItems} from "./actions";
 import {getSatellite} from "./satellites";
+import {BOARD_ICON, OrbitBoardView, VIEW_TYPE_ORBIT_BOARD} from "./ui/board-view";
 import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
 import {LaunchSatelliteModal} from "./ui/launch-modal";
 
@@ -17,10 +18,17 @@ export default class OrbitPlugin extends Plugin {
 			VIEW_TYPE_ORBIT_CONTROL,
 			(leaf) => new OrbitControlView(leaf, this)
 		);
+		this.registerView(
+			VIEW_TYPE_ORBIT_BOARD,
+			(leaf) => new OrbitBoardView(leaf, this)
+		);
 		
 		// 
 		this.addRibbonIcon('square', 'Open satellite control panel', () => {
 			void this.activateView();
+		});
+		this.addRibbonIcon(BOARD_ICON, 'Open satellite board', () => {
+			void this.openBoard();
 		});
 
 		// 
@@ -69,6 +77,14 @@ export default class OrbitPlugin extends Plugin {
 			}
 		});
 
+		this.addCommand({
+			id: 'open-orbit-board',
+			name: 'Open board',
+			callback: () => {
+				void this.openBoard();
+			}
+		});
+
 		// 
 		this.addSettingTab(new OrbitSettingTab(this.app, this));
 
@@ -96,6 +112,17 @@ export default class OrbitPlugin extends Plugin {
 		if (leaf) {
 			void workspace.revealLeaf(leaf);
 		}
+	}
+
+	// show the board in a main tab, reusing one that is already open
+	async openBoard() {
+		const { workspace } = this.app;
+		let leaf = workspace.getLeavesOfType(VIEW_TYPE_ORBIT_BOARD)[0];
+		if (!leaf) {
+			leaf = workspace.getLeaf('tab');
+			await leaf.setViewState({ type: VIEW_TYPE_ORBIT_BOARD, active: true });
+		}
+		void workspace.revealLeaf(leaf);
 	}
 
 	//
