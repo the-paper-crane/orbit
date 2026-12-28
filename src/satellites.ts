@@ -5,6 +5,8 @@ export const ORBIT_FOLDER = 'orbit';
 export const PRIORITIES = ['low', 'medium', 'high'] as const;
 export type Priority = typeof PRIORITIES[number];
 
+// Not plain "status", which vaults often use for something else, such as a checkbox.
+export const STATUS_PROPERTY = 'satellite-status';
 export type SatelliteStatus = 'inactive' | 'active' | 'decommissioned';
 
 // Properties left undefined are not written to the note; an empty close date is written blank.
@@ -66,7 +68,7 @@ export function getCloseDate({frontmatter}: Satellite): Date | null {
 
 // Anything that is not active or decommissioned counts as inactive.
 export function getStatus({frontmatter}: Satellite): SatelliteStatus {
-	const status: unknown = frontmatter.status;
+	const status: unknown = frontmatter[STATUS_PROPERTY];
 	return status === 'active' || status === 'decommissioned' ? status : 'inactive';
 }
 
@@ -76,7 +78,7 @@ export function isDecommissioned(satellite: Satellite): boolean {
 
 export async function setSatelliteStatus(app: App, file: TFile, status: SatelliteStatus) {
 	await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-		frontmatter.status = status;
+		frontmatter[STATUS_PROPERTY] = status;
 	});
 }
 
@@ -139,7 +141,7 @@ export async function createSatelliteNote(app: App, title: string, project: TFol
 		`satellite-id: ${nextSatelliteId(app)}`,
 		// A JSON string is also valid YAML, so any title is safe here.
 		`project: ${JSON.stringify(cleanTitle)}`,
-		'status: active',
+		`${STATUS_PROPERTY}: active`,
 		'constellation:',
 		`launched: ${today}`,
 		...(options.close === undefined ? [] : [`close: ${options.close}`.trim()]),

@@ -1,6 +1,6 @@
 import {ItemView, Menu, TFolder, WorkspaceLeaf, debounce} from 'obsidian';
 import {addSatelliteMenuItems} from '../actions';
-import {Satellite, getSatellites, isDecommissioned} from '../satellites';
+import {Satellite, getSatellites, getStatus, isDecommissioned} from '../satellites';
 import type OrbitPlugin from '../main';
 import {LaunchSatelliteModal} from './launch-modal';
 import {renderSatelliteRow, toSatelliteRow} from './satellite-row';
@@ -64,7 +64,7 @@ export class OrbitControlView extends ItemView {
 			.sort((a, b) => a.file.basename.localeCompare(b.file.basename));
 
 		const inService = satellites.filter((sat) => !isDecommissioned(sat));
-		const active = inService.filter((sat) => sat.frontmatter.status === 'active');
+		const active = inService.filter((sat) => getStatus(sat) === 'active');
 		const done = inService.reduce((sum, sat) => sum + sat.progress.done, 0);
 		const total = inService.reduce((sum, sat) => sum + sat.progress.total, 0);
 		this.summaryEl.setText(`${active.length} active` + (total > 0 ? `, ${done} of ${total} tasks done` : ''));

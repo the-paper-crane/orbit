@@ -280,7 +280,7 @@ summary.orbit-group-name {
 
 .orbit-preview-property span:first-child {
 	color: var(--text-muted);
-	flex: 0 0 96px;
+	flex: 0 0 120px;
 }
 
 .orbit-preview-checkbox {

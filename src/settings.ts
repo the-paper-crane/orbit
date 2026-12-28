@@ -1,6 +1,6 @@
 import {App, PluginSettingTab, Setting} from "obsidian";
 import type OrbitPlugin from "./main";
-import {PRIORITIES, Priority, SatelliteOptions} from "./satellites";
+import {PRIORITIES, Priority, STATUS_PROPERTY, SatelliteOptions} from "./satellites";
 import {renderSatelliteRow} from "./ui/satellite-row";
 
 export interface OrbitSettings {
@@ -134,7 +134,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 			row.createSpan({ text: name });
 			row.createSpan({ text: value });
 		};
-		property('status', 'active');
+		property(STATUS_PROPERTY, 'active');
 		if (close !== undefined) property('close', 'chosen at launch');
 		if (priority !== undefined) property('priority', priority);
 		for (const task of tasks) {
