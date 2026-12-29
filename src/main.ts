@@ -3,6 +3,7 @@ import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
 import {SATELLITE_ACTIONS, addFolderMenuItems, addSatelliteMenuItems} from "./actions";
 import {getSatellite} from "./satellites";
 import {BOARD_ICON, OrbitBoardView, VIEW_TYPE_ORBIT_BOARD} from "./ui/board-view";
+import {CreateConstellationModal} from "./ui/constellation-modals";
 import {OrbitControlView, VIEW_TYPE_ORBIT_CONTROL} from "./ui/control-view";
 import {LaunchSatelliteModal} from "./ui/launch-modal";
 
@@ -41,6 +42,14 @@ export default class OrbitPlugin extends Plugin {
 			name: 'Launch satellite',
 			callback: () => {
 				new LaunchSatelliteModal(this).open();
+			}
+		});
+
+		this.addCommand({
+			id: 'create-constellation',
+			name: 'Create constellation',
+			callback: () => {
+				new CreateConstellationModal(this.app).open();
 			}
 		});
 

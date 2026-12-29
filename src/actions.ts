@@ -2,6 +2,7 @@ import {App, Menu, Notice, TAbstractFile, TFile, TFolder} from 'obsidian';
 import type OrbitPlugin from './main';
 import {Satellite, getProjectFolders, getSatellite, isDecommissioned, setSatelliteStatus} from './satellites';
 import {AttachSatelliteModal} from './ui/attach-modal';
+import {ChooseConstellationModal, joinConstellation} from './ui/constellation-modals';
 import {LaunchSatelliteModal} from './ui/launch-modal';
 
 interface SatelliteAction {
@@ -22,6 +23,22 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		icon: 'folder',
 		isAvailable: (satellite) => !satellite.project,
 		run: (app, satellite) => new AttachSatelliteModal(app, satellite).open()
+	},
+	{
+		commandId: 'add-to-constellation',
+		commandName: 'Add satellite to constellation',
+		menuTitle: 'Add to constellation',
+		icon: 'sparkles',
+		isAvailable: (satellite) => !satellite.constellation,
+		run: (app, satellite) => new ChooseConstellationModal(app, satellite).open()
+	},
+	{
+		commandId: 'leave-constellation',
+		commandName: 'Remove satellite from constellation',
+		menuTitle: 'Remove from constellation',
+		icon: 'circle-minus',
+		isAvailable: (satellite) => satellite.constellation !== null,
+		run: (app, satellite) => void joinConstellation(app, satellite, null)
 	},
 	{
 		commandId: 'decommission-satellite',

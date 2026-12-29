@@ -21,6 +21,8 @@ export interface Satellite {
 	frontmatter: FrontMatterCache;
 	// The folder this satellite orbits, or null when it is drifting.
 	project: TFolder | null;
+	// The note this satellite links to as its constellation, if any.
+	constellation: TFile | null;
 	progress: Progress;
 }
 
@@ -41,7 +43,22 @@ export function getSatellite(app: App, file: TFile): Satellite | null {
 	const cache = app.metadataCache.getFileCache(file);
 	const frontmatter = cache?.frontmatter;
 	if (frontmatter?.type !== 'satellite') return null;
-	return {file, frontmatter, project: getProjectFolder(file), progress: getProgress(cache?.listItems)};
+	return {
+		file,
+		frontmatter,
+		project: getProjectFolder(file),
+		constellation: getConstellation(app, file, frontmatter.constellation),
+		progress: getProgress(cache?.listItems)
+	};
+}
+
+// Accepts "[[Career]]" and plain Career. Without quotes, YAML reads [[Career]] as nested lists,
+// so take the first value inside them.
+function getConstellation(app: App, file: TFile, value: unknown): TFile | null {
+	const first: unknown = [value].flat(3)[0];
+	const text = typeof first === 'string' ? first : '';
+	const link = (/\[\[(.+?)\]\]/.exec(text)?.[1] ?? text).split(/[|#]/)[0]?.trim();
+	return link ? app.metadataCache.getFirstLinkpathDest(link, file.path) : null;
 }
 
 // Progress comes from the note's own checkboxes; only "[x]" counts as done.
@@ -100,14 +117,14 @@ function nextSatelliteId(app: App): string {
 
 // Drop characters that file systems or Obsidian links cannot handle.
 // The full title is still kept in the note's properties.
-function toFileName(title: string): string {
+export function toSafeName(title: string): string {
 	const safe = title
 		.replace(/[\\/:*?"<>|#^[\]]/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim()
 		.replace(/[. ]+$/, '');
 	if (!safe) throw new Error('Enter a name containing letters or numbers.');
-	return `sat-${safe}.md`;
+	return safe;
 }
 
 // Find a free path for a satellite, creating the project's orbit folder if needed.
@@ -133,7 +150,7 @@ export async function moveSatellite(app: App, file: TFile, project: TFolder | nu
 export async function createSatelliteNote(app: App, title: string, project: TFolder | null, options: SatelliteOptions = {}): Promise<TFile> {
 	const cleanTitle = title.trim();
 	if (!cleanTitle) throw new Error('Enter a satellite name.');
-	const path = await prepareSatellitePath(app, toFileName(cleanTitle), project);
+	const path = await prepareSatellitePath(app, `sat-${toSafeName(cleanTitle)}.md`, project);
 	const today = new Date().toISOString().split('T')[0];
 
 	const content = [
