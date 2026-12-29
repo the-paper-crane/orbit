@@ -128,7 +128,7 @@ export class OrbitSettingTab extends PluginSettingTab {
 		this.previewEl.empty();
 
 		const note = this.previewEl.createDiv({ cls: 'orbit-preview-card' });
-		note.createDiv({ text: 'SAT-Essay', cls: 'orbit-preview-title' });
+		note.createDiv({ text: 'sat-Essay', cls: 'orbit-preview-title' });
 		const property = (name: string, value: string) => {
 			const row = note.createDiv({ cls: 'orbit-preview-property' });
 			row.createSpan({ text: name });

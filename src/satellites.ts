@@ -89,12 +89,13 @@ export function getProjectFolders(app: App): TFolder[] {
 }
 
 function nextSatelliteId(app: App): string {
+	// Older satellites have IDs in capitals, so match either case.
 	let highest = 0;
 	for (const {frontmatter} of getSatellites(app)) {
-		const match = /^SAT-(\d+)$/.exec(String(frontmatter['satellite-id']));
+		const match = /^sat-(\d+)$/i.exec(String(frontmatter['satellite-id']));
 		if (match) highest = Math.max(highest, Number(match[1]));
 	}
-	return `SAT-${String(highest + 1).padStart(3, '0')}`;
+	return `sat-${String(highest + 1).padStart(3, '0')}`;
 }
 
 // Drop characters that file systems or Obsidian links cannot handle.
@@ -106,7 +107,7 @@ function toFileName(title: string): string {
 		.trim()
 		.replace(/[. ]+$/, '');
 	if (!safe) throw new Error('Enter a name containing letters or numbers.');
-	return `SAT-${safe}.md`;
+	return `sat-${safe}.md`;
 }
 
 // Find a free path for a satellite, creating the project's orbit folder if needed.
