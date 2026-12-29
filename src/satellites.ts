@@ -89,13 +89,13 @@ export function getProjectFolders(app: App): TFolder[] {
 }
 
 function nextSatelliteId(app: App): string {
-	// Older satellites have IDs in capitals, so match either case.
+	// Older satellites have IDs like SAT-001, so match either case and ignore leading zeros.
 	let highest = 0;
 	for (const {frontmatter} of getSatellites(app)) {
 		const match = /^sat-(\d+)$/i.exec(String(frontmatter['satellite-id']));
 		if (match) highest = Math.max(highest, Number(match[1]));
 	}
-	return `sat-${String(highest + 1).padStart(3, '0')}`;
+	return `sat-${highest + 1}`;
 }
 
 // Drop characters that file systems or Obsidian links cannot handle.
