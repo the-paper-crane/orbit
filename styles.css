@@ -136,6 +136,19 @@ summary.orbit-group-name {
 	flex: none;
 }
 
+.orbit-board-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	justify-content: flex-end;
+}
+
+.orbit-board-project {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	overflow-wrap: anywhere;
+}
+
 .orbit-board-scroll {
 	/* narrow panes scroll sideways instead of crushing the cards */
 	overflow-x: auto;

@@ -1,5 +1,6 @@
-import {ItemView, Menu, Notice, TFolder, ViewStateResult, WorkspaceLeaf, debounce} from 'obsidian';
+import {ItemView, Menu, Notice, TFile, ViewStateResult, WorkspaceLeaf, debounce} from 'obsidian';
 import {addSatelliteMenuItems} from '../actions';
+import {getConstellations, setConstellation} from '../constellations';
 import {
 	Satellite, SatelliteStatus, getCloseDate, getSatellite, getSatellites, getStatus, moveSatellite, setSatelliteStatus
 } from '../satellites';
@@ -16,12 +17,27 @@ const COLUMNS: { status: SatelliteStatus, name: string }[] = [
 	{ status: 'decommissioned', name: "Decommissioned" }
 ];
 
-// The key of the drifting row; project rows use their folder path, which is never empty.
+type Grouping = 'project' | 'constellation';
+
+interface BoardRow {
+	// Remembers whether the row is collapsed: the path of its folder or note, or a constant below.
+	key: string;
+	name: string;
+	path?: string;
+	satellites: Satellite[];
+	// Put a satellite in this row, and return what to tell the user.
+	place: (file: TFile) => Promise<string>;
+}
+
+// Rows for satellites outside every group. No folder or note can have these paths.
 const DRIFTING = '';
+const NO_CONSTELLATION = '/';
 
 export class OrbitBoardView extends ItemView {
 	private summaryEl: HTMLElement;
 	private gridEl: HTMLElement;
+	private groupingEl: HTMLSelectElement;
+	private grouping: Grouping = 'project';
 	private collapsed = new Set<string>();
 	private dragging: Satellite | null = null;
 
@@ -41,17 +57,18 @@ export class OrbitBoardView extends ItemView {
 		return BOARD_ICON;
 	}
 
-	// Collapsed rows are saved with the workspace, so they survive a restart.
+	// The grouping and collapsed rows are saved with the workspace, so they survive a restart.
 	getState(): Record<string, unknown> {
-		return { ...super.getState(), collapsed: [...this.collapsed] };
+		return { ...super.getState(), grouping: this.grouping, collapsed: [...this.collapsed] };
 	}
 
 	async setState(state: unknown, result: ViewStateResult) {
-		const collapsed = (state as { collapsed?: unknown } | null)?.collapsed;
+		const { grouping, collapsed } = (state ?? {}) as { grouping?: unknown, collapsed?: unknown };
+		if (grouping === 'project' || grouping === 'constellation') this.grouping = grouping;
 		if (Array.isArray(collapsed)) {
 			this.collapsed = new Set(collapsed.filter((key): key is string => typeof key === 'string'));
-			this.renderBoard();
 		}
+		this.renderBoard();
 		await super.setState(state, result);
 	}
 
@@ -63,7 +80,16 @@ export class OrbitBoardView extends ItemView {
 		const heading = header.createEl("div");
 		heading.createEl("div", { text: "Orbit board", cls: "orbit-title" });
 		this.summaryEl = heading.createEl("div", { cls: "orbit-summary" });
-		header.createEl("button", { text: "Launch", cls: "mod-cta" })
+		const controls = header.createEl("div", { cls: "orbit-board-controls" });
+		this.groupingEl = controls.createEl("select", { cls: "dropdown", attr: { 'aria-label': "Group satellites by" } });
+		this.groupingEl.createEl("option", { text: "By project", attr: { value: "project" } });
+		this.groupingEl.createEl("option", { text: "By constellation", attr: { value: "constellation" } });
+		this.groupingEl.addEventListener('change', () => {
+			this.grouping = this.groupingEl.value as Grouping;
+			this.renderBoard();
+			this.app.workspace.requestSaveLayout();
+		});
+		controls.createEl("button", { text: "Launch", cls: "mod-cta" })
 			.addEventListener('click', () => new LaunchSatelliteModal(this.plugin).open());
 
 		this.gridEl = contentEl.createEl("div", { cls: "orbit-board-scroll" })
@@ -80,6 +106,7 @@ export class OrbitBoardView extends ItemView {
 	private renderBoard() {
 		// Replacing the card being dragged would cancel the drag; it renders again when the drag ends.
 		if (!this.gridEl || this.dragging) return;
+		this.groupingEl.value = this.grouping;
 		const scrollTop = this.contentEl.scrollTop;
 		const focused = this.gridEl.querySelector<HTMLElement>('.orbit-board-card:focus')?.dataset.path;
 		this.gridEl.empty();
@@ -104,15 +131,8 @@ export class OrbitBoardView extends ItemView {
 			heading.createEl("span", { text: String(count), cls: "orbit-board-count" });
 		}
 
-		const projects = new Map<string, TFolder>();
-		for (const { project } of satellites) {
-			if (project) projects.set(project.path, project);
-		}
-		for (const project of [...projects.values()].sort((a, b) => a.path.localeCompare(b.path))) {
-			this.renderRow(project, satellites.filter((sat) => sat.project?.path === project.path));
-		}
-		// Always shown, so a satellite can be dragged out of its project.
-		this.renderRow(null, satellites.filter((sat) => !sat.project));
+		const rows = this.grouping === 'project' ? this.getProjectRows(satellites) : this.getConstellationRows(satellites);
+		for (const row of rows) this.renderRow(row);
 
 		this.contentEl.scrollTop = scrollTop;
 		if (focused !== undefined) {
@@ -122,8 +142,59 @@ export class OrbitBoardView extends ItemView {
 		}
 	}
 
-	private renderRow(project: TFolder | null, satellites: Satellite[]) {
-		const key = project?.path ?? DRIFTING;
+	private getProjectRows(satellites: Satellite[]): BoardRow[] {
+		const projects = new Map(satellites.flatMap(({ project }) => project ? [[project.path, project] as const] : []));
+		const rows: BoardRow[] = [...projects.values()]
+			.sort((a, b) => a.path.localeCompare(b.path))
+			.map((project) => ({
+				key: project.path,
+				name: project.name,
+				path: project.path,
+				satellites: satellites.filter((sat) => sat.project?.path === project.path),
+				place: async (file) => {
+					await moveSatellite(this.app, file, project);
+					return `${file.basename} is now orbiting ${project.name}`;
+				}
+			}));
+		// Always shown, so a satellite can be dragged out of its project.
+		rows.push({
+			key: DRIFTING,
+			name: "Drifting",
+			satellites: satellites.filter((sat) => !sat.project),
+			place: async (file) => {
+				await moveSatellite(this.app, file, null);
+				return `${file.basename} is now drifting`;
+			}
+		});
+		return rows;
+	}
+
+	// Constellations without satellites are shown too, so the first one can be dragged in.
+	private getConstellationRows(satellites: Satellite[]): BoardRow[] {
+		const rows: BoardRow[] = getConstellations(this.app).map((constellation) => ({
+			key: constellation.path,
+			name: constellation.basename,
+			path: constellation.path,
+			satellites: satellites.filter((sat) => sat.constellation?.path === constellation.path),
+			place: async (file) => {
+				await setConstellation(this.app, file, constellation);
+				return `${file.basename} joined ${constellation.basename}`;
+			}
+		}));
+		rows.push({
+			key: NO_CONSTELLATION,
+			name: "No constellation",
+			satellites: satellites.filter((sat) => !sat.constellation),
+			place: async (file) => {
+				await setConstellation(this.app, file, null);
+				return `${file.basename} left its constellation`;
+			}
+		});
+		return rows;
+	}
+
+	private renderRow(group: BoardRow) {
+		const { key, name, path, satellites } = group;
 		const row = this.gridEl.createEl("details", { cls: "orbit-board-row" });
 		row.open = !this.collapsed.has(key);
 		row.addEventListener('toggle', () => {
@@ -133,16 +204,16 @@ export class OrbitBoardView extends ItemView {
 			this.app.workspace.requestSaveLayout();
 		});
 
-		const summary = row.createEl("summary", { cls: project ? "" : "orbit-is-drifting" });
-		if (project) summary.setAttr('aria-label', project.path);
-		else renderIndicator(summary, { 'aria-hidden': "true" });
-		summary.createEl("span", { text: project?.name ?? "Drifting" });
+		const summary = row.createEl("summary", { cls: key === DRIFTING ? "orbit-is-drifting" : "" });
+		if (path) summary.setAttr('aria-label', path);
+		if (key === DRIFTING) renderIndicator(summary, { 'aria-hidden': "true" });
+		summary.createEl("span", { text: name });
 		summary.createEl("span", { text: String(satellites.length), cls: "orbit-board-count" });
 
 		const cells = row.createEl("div", { cls: "orbit-board-columns" });
 		for (const { status } of COLUMNS) {
 			const cell = cells.createEl("div", { cls: "orbit-board-cell" });
-			this.acceptDrops(cell, project, status);
+			this.acceptDrops(cell, group, status);
 			for (const sat of satellites) {
 				if (getStatus(sat) === status) this.renderCard(cell, sat);
 			}
@@ -156,6 +227,10 @@ export class OrbitBoardView extends ItemView {
 			attr: { role: "button", tabindex: "0", draggable: "true", 'data-path': sat.file.path }
 		});
 		card.createEl("div", { text: row.name, cls: "orbit-satellite-name" });
+		// The row no longer says which project this is, so the card does.
+		if (this.grouping === 'constellation' && sat.project && sat.project.name !== row.name) {
+			card.createEl("div", { text: sat.project.name, cls: "orbit-board-project" });
+		}
 		if (row.total > 0) renderProgress(card, row.done, row.total);
 		const line = card.createEl("div", { cls: "orbit-satellite-line" });
 		if (row.closeDate) renderCloseDate(line, row);
@@ -181,7 +256,7 @@ export class OrbitBoardView extends ItemView {
 			const next = COLUMNS[COLUMNS.findIndex(({ status }) => status === getStatus(sat)) + step];
 			if (step === 0 || !next) return;
 			event.preventDefault();
-			void this.place(sat, sat.project, next.status);
+			void this.place(sat, null, next.status);
 		});
 		card.addEventListener('dragstart', (event) => {
 			this.dragging = sat;
@@ -194,7 +269,7 @@ export class OrbitBoardView extends ItemView {
 		});
 	}
 
-	private acceptDrops(cell: HTMLElement, project: TFolder | null, status: SatelliteStatus) {
+	private acceptDrops(cell: HTMLElement, group: BoardRow, status: SatelliteStatus) {
 		cell.addEventListener('dragover', (event) => {
 			if (!this.dragging) return;
 			event.preventDefault();
@@ -211,19 +286,17 @@ export class OrbitBoardView extends ItemView {
 			event.stopPropagation();
 			cell.removeClass('is-drop-target');
 			this.dragging = null;
-			void this.place(sat, project, status);
+			void this.place(sat, group.satellites.includes(sat) ? null : group, status);
 		});
 	}
 
-	// Move first: if the project already has a note with this name, nothing is changed.
-	private async place({ file }: Satellite, project: TFolder | null, status: SatelliteStatus) {
+	// Pass a row only when it changes. The row goes first: if a project already has a note
+	// with this name, nothing is changed.
+	private async place({ file }: Satellite, row: BoardRow | null, status: SatelliteStatus) {
 		try {
 			const sat = getSatellite(this.app, file);
 			if (!sat) return;
-			if (sat.project?.path !== project?.path) {
-				await moveSatellite(this.app, file, project);
-				new Notice(project ? `${file.basename} is now orbiting ${project.name}` : `${file.basename} is now drifting`);
-			}
+			if (row) new Notice(await row.place(file));
 			if (getStatus(sat) !== status) await setSatelliteStatus(this.app, file, status);
 		} catch (error) {
 			new Notice(`Could not move satellite. ${error instanceof Error ? error.message : String(error)}`);
