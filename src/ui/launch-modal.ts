@@ -1,4 +1,5 @@
 import {Modal, Notice, Setting, TFolder, normalizePath} from 'obsidian';
+import {addSatelliteIcon} from '../iconize';
 import type OrbitPlugin from '../main';
 import {Priority, SatelliteOptions, createSatelliteNote} from '../satellites';
 import {getLaunchDefaults, priorityLabels} from '../settings';
@@ -98,6 +99,7 @@ export class LaunchSatelliteModal extends Modal {
 				this.options.close = this.closeDateInput.value;
 			}
 			const file = await createSatelliteNote(this.app, this.titleInput.value, this.getProject(), this.options);
+			addSatelliteIcon(this.app, file);
 			new Notice(`Launched ${file.basename}`);
 			this.close();
 		} catch (error) {
