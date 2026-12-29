@@ -20,7 +20,8 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'attach-satellite',
 		commandName: 'Attach satellite to project',
 		menuTitle: 'Attach to project',
-		icon: 'folder',
+		// Plain "folder" is Obsidian's old name for the open folder icon.
+		icon: 'lucide-folder',
 		isAvailable: (satellite) => !satellite.project,
 		run: (app, satellite) => new AttachSatelliteModal(app, satellite).open()
 	},
@@ -28,7 +29,7 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'add-to-constellation',
 		commandName: 'Add satellite to constellation',
 		menuTitle: 'Add to constellation',
-		icon: 'sparkles',
+		icon: 'orbit-star-plus',
 		isAvailable: (satellite) => !satellite.constellation,
 		run: (app, satellite) => new ChooseConstellationModal(app, satellite).open()
 	},
@@ -36,7 +37,7 @@ export const SATELLITE_ACTIONS: SatelliteAction[] = [
 		commandId: 'leave-constellation',
 		commandName: 'Remove satellite from constellation',
 		menuTitle: 'Remove from constellation',
-		icon: 'circle-minus',
+		icon: 'orbit-star-minus',
 		isAvailable: (satellite) => satellite.constellation !== null,
 		run: (app, satellite) => void joinConstellation(app, satellite, null)
 	},

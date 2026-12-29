@@ -1,6 +1,7 @@
 import {Plugin} from 'obsidian';
 import {DEFAULT_SETTINGS, OrbitSettings, OrbitSettingTab} from "./settings";
 import {SATELLITE_ACTIONS, addFolderMenuItems, addSatelliteMenuItems} from "./actions";
+import {registerIcons} from "./icons";
 import {getSatellite} from "./satellites";
 import {BOARD_ICON, OrbitBoardView, VIEW_TYPE_ORBIT_BOARD} from "./ui/board-view";
 import {CreateConstellationModal} from "./ui/constellation-modals";
@@ -13,6 +14,7 @@ export default class OrbitPlugin extends Plugin {
 	//
 	async onload() {
 		await this.loadSettings();
+		registerIcons();
 
 		//
 		this.registerView(
